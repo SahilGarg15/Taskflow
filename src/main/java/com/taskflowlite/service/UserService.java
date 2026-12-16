@@ -69,8 +69,7 @@ public class UserService {
                         PageRequest.of(0, 10, Sort.by("name").ascending()))
                 .map(user -> new UserSearchResponse(
                         user.getId(),
-                        user.getName(),
-                        user.getEmail()))
+                        user.getName()))
                 .getContent();
     }
 

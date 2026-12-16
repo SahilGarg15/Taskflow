@@ -184,7 +184,7 @@ export default function ProjectMembersPage({
                   <div className="avatar avatar-muted">{user.name?.slice(0, 1).toUpperCase()}</div>
                   <div className="member-page-copy">
                     <strong>{user.name}</strong>
-                    <span>{user.email} · User ID {user.id}</span>
+                    <span>User ID {user.id}</span>
                   </div>
                   <button
                     className="button button-outline button-small"

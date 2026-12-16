@@ -4,12 +4,10 @@ public class UserSearchResponse {
 
     private final Long id;
     private final String name;
-    private final String email;
 
-    public UserSearchResponse(Long id, String name, String email) {
+    public UserSearchResponse(Long id, String name) {
         this.id = id;
         this.name = name;
-        this.email = email;
     }
 
     public Long getId() {
@@ -18,9 +16,5 @@ public class UserSearchResponse {
 
     public String getName() {
         return name;
-    }
-
-    public String getEmail() {
-        return email;
     }
 }

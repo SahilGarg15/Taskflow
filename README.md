@@ -6,6 +6,7 @@ TaskFlow Lite is a collaborative task management REST API built with Java 21 and
 
 - Java 21
 - Spring Boot 4.0.10
+- Springdoc OpenAPI 3.0.3
 - Maven
 - Spring Web
 - Spring Data JPA
@@ -14,7 +15,6 @@ TaskFlow Lite is a collaborative task management REST API built with Java 21 and
 - Spring Security
 - BCrypt
 - JJWT
-- Springdoc OpenAPI
 
 ## Frontend
 
@@ -56,7 +56,7 @@ npm run dev
 
 Open `http://localhost:5173`. Keep both servers running. The frontend stores the access token in the current browser session and sends it as a Bearer token.
 
-Only authenticated users can search registered accounts to add them to a project. Search results are limited to ten matches and do not include the current user.
+Only authenticated users can search registered accounts to add them to a project. Search matches names or email addresses, but results include only the user's ID and name. Results are limited to ten matches and exclude the current user.
 
 ## API Reference
 
@@ -66,7 +66,7 @@ Only authenticated users can search registered accounts to add them to a project
 | POST | `/api/auth/register` | No | Register a user |
 | POST | `/api/auth/login` | No | Obtain a JWT access token |
 | GET | `/api/users/me` | Bearer token | Get the authenticated profile |
-| GET | `/api/users/search?query=...` | Bearer token | Search up to ten users by name or email |
+| GET | `/api/users/search?query=...` | Bearer token | Search by name or email; returns up to ten user IDs and names |
 | PUT | `/api/users/me` | Bearer token | Update profile name and email |
 | PATCH | `/api/users/me/password` | Bearer token | Change password |
 | POST | `/api/projects` | Bearer token | Create project |
@@ -174,7 +174,6 @@ Never commit real Neon credentials or JWT secrets.
 java -version
 Copy-Item .env.example .env
 # Edit .env and replace the placeholders before running.
-.\mvnw.cmd test
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -182,7 +181,7 @@ The health endpoint is `http://localhost:8080/api/health`.
 
 ## Testing
 
-The suite contains live Neon-backed integration tests that verify:
+The existing suite contains ten `@SpringBootTest` tests that exercise the application services and repositories:
 
 - User registration and BCrypt
 - Duplicate email and login behavior
@@ -193,7 +192,9 @@ The suite contains live Neon-backed integration tests that verify:
 - Comment creation and moderation
 - Profile update and password change
 
-Test users, projects, tasks, and comments are cleaned up after each test.
+The tests use the PostgreSQL database configured by `DB_URL` (Neon if that URL points to Neon); they do not start or provision a database. Test data uses unique email addresses and is manually removed on successful test paths.
+
+Two database-free contract tests verify that search response bean properties exclude email and that the API exception handler maps persistence constraint errors to HTTP 409. Running the complete Maven suite still requires a reachable, schema-compatible PostgreSQL database because of the existing Spring application-context test class.
 
 Run all tests:
 
@@ -205,7 +206,7 @@ Run all tests:
 
 - Access tokens use a fixed lifetime and have no refresh tokens.
 - ProjectMember currently has redundant membership timestamps retained for compatibility.
-- No pagination result test has been added for HTTP endpoints.
+- No HTTP-level tests currently verify pagination response contents, authentication/authorization responses, or request validation across endpoints.
 - No Flyway migration system is currently configured.
 - Hibernate `validate` mode does not create tables or indexes.
 - No production deployment is configured.
@@ -219,51 +220,15 @@ Run all tests:
 
 ## Architecture
 
-The application uses a modular monolithic architecture:
+The application is a modular monolith with the following request flow:
 
 `Client -> Controller -> Service -> Repository -> PostgreSQL`
 
-Phase 1 currently has a controller only. Service and repository layers will be introduced when their responsibilities are required.
-
-## Run Locally
-
-Verify Java:
-
-```powershell
-java -version
-```
-
-Run the application:
-
-```powershell
-.\mvnw.cmd spring-boot:run
-```
-
-The health endpoint is available at:
-
-`http://localhost:8080/api/health`
-
-Example response:
-
-```json
-{
-  "status": "UP"
-}
-```
-
-## Test
-
-```powershell
-.\mvnw.cmd test
-```
-
-## Configuration
-
-The application reads database configuration from environment variables:
+The backend reads database and authentication configuration from environment variables or the root `.env` file:
 
 - `DB_URL`: Neon JDBC URL
 - `DB_USERNAME`: PostgreSQL username
 - `DB_PASSWORD`: PostgreSQL password
-- `JWT_SECRET`: reserved for authentication in a later phase
+- `JWT_SECRET`: secret used to sign JWT access tokens; set a random value of at least 32 characters
 
-These values must be supplied through environment variables or an excluded local environment file. Never commit credentials.
+The application validates the existing database schema on startup and does not create tables. Never commit credentials.
