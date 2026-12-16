@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { fetchAllPages } from '../api.js';
+import { useMemo } from 'react';
+import { getProjectProgress } from '../taskUtils.js';
 
 const STATUS = {
   TODO: 'To do',
@@ -13,42 +13,7 @@ function formatDate(value) {
     .format(new Date(value));
 }
 
-export default function DashboardPage({ projects, token, onOpenProject }) {
-  const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadTasks() {
-      setLoading(true);
-      setError('');
-      try {
-        const taskLists = await Promise.all(
-          projects.map((project) =>
-            fetchAllPages(
-              `/projects/${project.id}/tasks`,
-              token,
-              100,
-              'updatedAt,desc',
-            ),
-          ),
-        );
-        if (active) setTasks(taskLists.flat());
-      } catch (requestError) {
-        if (active) setError(requestError.message);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    loadTasks();
-    return () => {
-      active = false;
-    };
-  }, [projects, token]);
-
+export default function DashboardPage({ projects, tasks, loading, error, onOpenProject }) {
   const counts = useMemo(() => ({
     total: tasks.length,
     TODO: tasks.filter((task) => task.status === 'TODO').length,
@@ -59,6 +24,10 @@ export default function DashboardPage({ projects, token, onOpenProject }) {
   const projectById = useMemo(
     () => new Map(projects.map((project) => [project.id, project])),
     [projects],
+  );
+  const progressByProject = useMemo(
+    () => getProjectProgress(projects, tasks),
+    [projects, tasks],
   );
   const recentTasks = useMemo(
     () => [...tasks]
@@ -171,17 +140,24 @@ export default function DashboardPage({ projects, token, onOpenProject }) {
               <p>No projects yet. Create one to start organizing your work.</p>
               <button className="button button-primary button-small" onClick={() => onOpenProject(null)}>Create a project</button>
             </div>
-          ) : projects.slice(0, 5).map((project) => (
-            <button
-              className="summary-project-row"
-              key={project.id}
-              onClick={() => onOpenProject(project.id)}
-            >
-              <span className="project-dot">{project.name?.slice(0, 1).toUpperCase() || 'P'}</span>
-              <span><strong>{project.name}</strong><small>{project.ownerName}</small></span>
-              <span className="project-chevron">›</span>
-            </button>
-          ))}
+          ) : projects.slice(0, 5).map((project) => {
+            const progress = progressByProject.get(String(project.id));
+            const percentage = progress?.percentage ?? 0;
+            return (
+              <button
+                className="summary-project-row"
+                key={project.id}
+                onClick={() => onOpenProject(project.id)}
+              >
+                <span className="project-dot">{project.name?.slice(0, 1).toUpperCase() || 'P'}</span>
+                <span>
+                  <strong>{project.name}</strong>
+                  <small>{loading ? 'Loading progress…' : error ? 'Progress unavailable' : `${percentage}% complete · ${project.ownerName}`}</small>
+                </span>
+                <span className="project-chevron">›</span>
+              </button>
+            );
+          })}
         </aside>
       </section>
     </div>

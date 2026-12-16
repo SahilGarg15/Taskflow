@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,6 +43,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
+@Transactional
 class TaskFlowLiteApplicationTests {
 
 	@Autowired
@@ -348,6 +351,15 @@ class TaskFlowLiteApplicationTests {
 	    assertThat(updated.getTitle()).isEqualTo("Updated Task");
 	    assertThat(updated.getStatus()).isEqualTo(TaskStatus.IN_PROGRESS);
 
+	    LocalDate overdueDate = LocalDate.now().minusDays(1);
+	    var persistedTask = taskRepository.findById(task.getId()).orElseThrow();
+	    persistedTask.setDueDate(overdueDate);
+	    taskRepository.saveAndFlush(persistedTask);
+	    createTask.setDueDate(overdueDate);
+	    createTask.setStatus(TaskStatus.DONE);
+	    assertThat(taskService.update(task.getId(), createTask, member.getId()).getStatus())
+	            .isEqualTo(TaskStatus.DONE);
+
 	    assertThatThrownBy(() ->
 	            taskService.get(task.getId(), outsider.getId()))
 	            .isInstanceOf(ForbiddenException.class);
@@ -478,6 +490,65 @@ class TaskFlowLiteApplicationTests {
 
 	    userRepository.delete(saved);
 	    userRepository.flush();
+	}
+
+	@Test
+	void accessibleTaskListingCanBeLimitedToTasksAssignedToRequester() {
+	    RegisterRequest ownerRequest = new RegisterRequest();
+	    ownerRequest.setEmail("my-work-owner-" + UUID.randomUUID() + "@example.com");
+	    ownerRequest.setName("My Work Owner");
+	    ownerRequest.setPassword("Password123");
+	    var owner = userService.register(ownerRequest);
+
+	    RegisterRequest memberRequest = new RegisterRequest();
+	    memberRequest.setEmail("my-work-member-" + UUID.randomUUID() + "@example.com");
+	    memberRequest.setName("My Work Member");
+	    memberRequest.setPassword("Password123");
+	    var member = userService.register(memberRequest);
+
+	    RegisterRequest outsiderRequest = new RegisterRequest();
+	    outsiderRequest.setEmail("my-work-outsider-" + UUID.randomUUID() + "@example.com");
+	    outsiderRequest.setName("My Work Outsider");
+	    outsiderRequest.setPassword("Password123");
+	    var outsider = userService.register(outsiderRequest);
+
+	    CreateProjectRequest projectRequest = new CreateProjectRequest();
+	    projectRequest.setName("My Work Project");
+	    var project = projectService.create(projectRequest, owner.getId());
+	    projectMemberService.addMember(project.getId(), member.getId(), owner.getId());
+
+	    CreateTaskRequest assignedToMember = new CreateTaskRequest();
+	    assignedToMember.setTitle("Assigned to member");
+	    assignedToMember.setAssignedUserId(member.getId());
+	    taskService.create(project.getId(), assignedToMember, owner.getId());
+
+	    CreateTaskRequest assignedToOwner = new CreateTaskRequest();
+	    assignedToOwner.setTitle("Assigned to owner");
+	    assignedToOwner.setAssignedUserId(owner.getId());
+	    taskService.create(project.getId(), assignedToOwner, owner.getId());
+
+	    CreateTaskRequest unassigned = new CreateTaskRequest();
+	    unassigned.setTitle("Unassigned");
+	    taskService.create(project.getId(), unassigned, owner.getId());
+
+	    var myTasks = taskService.listAccessible(
+	            member.getId(),
+	            true,
+	            PageRequest.of(0, 20));
+	    var accessibleTasks = taskService.listAccessible(
+	            member.getId(),
+	            false,
+	            PageRequest.of(0, 20));
+	    var outsiderTasks = taskService.listAccessible(
+	            outsider.getId(),
+	            false,
+	            PageRequest.of(0, 20));
+
+	    assertThat(myTasks.getContent())
+	            .extracting("title")
+	            .containsExactly("Assigned to member");
+	    assertThat(accessibleTasks.getTotalElements()).isEqualTo(3);
+	    assertThat(outsiderTasks.getContent()).isEmpty();
 	}
 
 }

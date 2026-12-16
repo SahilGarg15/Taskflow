@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest, fetchAllPages } from '../api.js';
 import CommentsPanel from './CommentsPanel.jsx';
 import TaskForm from './TaskForm.jsx';
+import { filterTasks, isTaskOverdue } from '../taskUtils.js';
 
 function displayDate(value) {
   if (!value) return null;
@@ -15,6 +16,7 @@ export default function ProjectWorkspace({
   currentUser,
   token,
   onProjectsChanged,
+  onTasksChanged,
   onSelectTask,
   onOpenMembers,
   onError,
@@ -35,6 +37,7 @@ export default function ProjectWorkspace({
     description: initialProject.description || '',
   });
   const [savingProject, setSavingProject] = useState(false);
+  const [filters, setFilters] = useState({ status: '', priority: '', assignee: '' });
 
   const isOwner = String(project.ownerId) === String(currentUser.id);
   const selectedTask = tasks.find((task) => String(task.id) === String(selectedTaskId)) || null;
@@ -77,11 +80,16 @@ export default function ProjectWorkspace({
     setSelectedTaskId(initialTaskId ?? null);
   }, [initialTaskId]);
 
+  const filteredTasks = useMemo(
+    () => filterTasks(tasks, filters),
+    [tasks, filters],
+  );
   const counts = useMemo(() => ({
-    TODO: tasks.filter((task) => task.status === 'TODO').length,
-    IN_PROGRESS: tasks.filter((task) => task.status === 'IN_PROGRESS').length,
-    DONE: tasks.filter((task) => task.status === 'DONE').length,
-  }), [tasks]);
+    TODO: filteredTasks.filter((task) => task.status === 'TODO').length,
+    IN_PROGRESS: filteredTasks.filter((task) => task.status === 'IN_PROGRESS').length,
+    DONE: filteredTasks.filter((task) => task.status === 'DONE').length,
+  }), [filteredTasks]);
+  const hasFilters = Object.values(filters).some(Boolean);
 
   async function saveTask(data, taskId = null) {
     setSavingTask(true);
@@ -98,6 +106,7 @@ export default function ProjectWorkspace({
       setTasks((current) => taskId
         ? current.map((task) => task.id === taskId ? saved : task)
         : [saved, ...current]);
+      await onTasksChanged();
       setShowTaskForm(false);
       setEditingTaskId(null);
     } catch (error) {
@@ -130,6 +139,7 @@ export default function ProjectWorkspace({
       await apiRequest(`/tasks/${task.id}`, { token, method: 'DELETE' });
       setTasks((current) => current.filter((item) => item.id !== task.id));
       if (String(selectedTaskId) === String(task.id)) setSelectedTaskId(null);
+      await onTasksChanged();
     } catch (error) {
       onError(error.message);
     }
@@ -229,7 +239,12 @@ export default function ProjectWorkspace({
       <div className="workspace-toolbar">
         <div className="section-title">
           <div className="section-icon">☷</div>
-          <div><h2>Tasks</h2><p>{tasks.length} {tasks.length === 1 ? 'task' : 'tasks'} in this project</p></div>
+          <div>
+            <h2>Tasks</h2>
+            <p>{filteredTasks.length === tasks.length
+              ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} in this project`
+              : `Showing ${filteredTasks.length} of ${tasks.length} tasks`}</p>
+          </div>
         </div>
         <div className="toolbar-actions">
           <button className="button button-outline button-small" onClick={onOpenMembers}>
@@ -240,6 +255,55 @@ export default function ProjectWorkspace({
           </button>
         </div>
       </div>
+
+      {tasks.length > 0 && (
+        <div className="task-filters" aria-label="Filter project tasks">
+          <label className="field task-filter-field">
+            <span>Status</span>
+            <select
+              value={filters.status}
+              onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}
+            >
+              <option value="">All statuses</option>
+              <option value="TODO">To do</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="DONE">Done</option>
+            </select>
+          </label>
+          <label className="field task-filter-field">
+            <span>Priority</span>
+            <select
+              value={filters.priority}
+              onChange={(event) => setFilters((current) => ({ ...current, priority: event.target.value }))}
+            >
+              <option value="">All priorities</option>
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+            </select>
+          </label>
+          <label className="field task-filter-field">
+            <span>Assignee</span>
+            <select
+              value={filters.assignee}
+              onChange={(event) => setFilters((current) => ({ ...current, assignee: event.target.value }))}
+            >
+              <option value="">Everyone</option>
+              <option value="unassigned">Unassigned</option>
+              <option value={String(project.ownerId)}>{project.ownerName} (owner)</option>
+              {members.map((member) => (
+                <option key={member.userId} value={String(member.userId)}>{member.name}</option>
+              ))}
+            </select>
+          </label>
+          {hasFilters && (
+            <button
+              className="text-button task-filter-reset"
+              onClick={() => setFilters({ status: '', priority: '', assignee: '' })}
+            >Clear filters</button>
+          )}
+        </div>
+      )}
 
       {showTaskForm && (
         <section className="task-editor-panel">
@@ -284,7 +348,7 @@ export default function ProjectWorkspace({
                     <h3>{label}</h3><span className="count-badge">{counts[status]}</span>
                   </div>
                   <div className="task-group-list">
-                    {tasks.filter((task) => task.status === status).map((task) => {
+                    {filteredTasks.filter((task) => task.status === status).map((task) => {
                       const isEditing = editingTaskId === task.id;
                       const canDelete = isOwner || String(task.creatorId) === String(currentUser.id);
                       return (
@@ -322,7 +386,11 @@ export default function ProjectWorkspace({
                                   {task.description && <p className="task-description">{task.description}</p>}
                                   <div className="task-meta">
                                     <span className={`priority-label priority-${task.priority.toLowerCase()}`}><i />{task.priority.toLowerCase()}</span>
-                                    {task.dueDate && <span className="due-date">◷ {displayDate(task.dueDate)}</span>}
+                                    {task.dueDate && (
+                                      <span className={isTaskOverdue(task) ? 'due-date task-overdue' : 'due-date'}>
+                                        ◷ {displayDate(task.dueDate)}{isTaskOverdue(task) ? ' · Overdue' : ''}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -344,7 +412,11 @@ export default function ProjectWorkspace({
                         </article>
                       );
                     })}
-                    {counts[status] === 0 && <p className="task-group-empty">No tasks here yet.</p>}
+                    {counts[status] === 0 && (
+                      <p className="task-group-empty">
+                        {hasFilters ? 'No matching tasks.' : 'No tasks here yet.'}
+                      </p>
+                    )}
                   </div>
                 </section>
               ))}

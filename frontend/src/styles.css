@@ -555,3 +555,33 @@ a { color: inherit; text-decoration: none; }
   .password-form > button { grid-column: auto; }
   .settings-signout { align-items: flex-start; }
 }
+
+.task-filter-field { flex: 1 1 140px; min-width: 115px; padding: 8px 0 11px; }
+.task-filter-reset { align-self: center; padding-bottom: 10px; }
+.task-overdue { color: #bd5b62 !important; font-weight: 700 !important; }
+.project-progress { width: 100%; display: grid; gap: 7px; margin: 0 0 12px; }
+.project-progress-copy { display: flex; justify-content: space-between; gap: 8px; color: #8793a4; font-size: 8px; }
+.project-progress-copy strong { color: #58677b; font-size: 8px; }
+.project-progress-track { display: block; height: 5px; overflow: hidden; border-radius: 5px; background: #edf0f5; }
+.project-progress-track > span { display: block; height: 100%; border-radius: inherit; background: #48b69a; transition: width .2s ease; }
+.my-work-list { display: grid; padding: 0 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 4px 16px #28364d05; }
+.my-work-task { width: 100%; display: flex; align-items: center; gap: 11px; padding: 13px 1px; border: 0; border-bottom: 1px solid #f2f3f6; background: transparent; text-align: left; }
+.my-work-task:last-child { border-bottom: 0; }
+.my-work-task:hover .my-work-task-copy strong { color: var(--blue); }
+.my-work-task-copy { min-width: 0; display: grid; gap: 4px; flex: 1; }
+.my-work-task-copy strong { overflow: hidden; color: #445268; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.my-work-task-copy small { overflow: hidden; color: #98a2b0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.my-work-task time { color: #8995a5; font-size: 9px; white-space: nowrap; }
+@media (max-width: 720px) {
+  .task-filters { flex-wrap: wrap; }
+  .task-filter-field { flex-basis: 30%; }
+  .my-work-list { padding: 0 12px; }
+  .my-work-task { gap: 7px; }
+  .my-work-task .recent-status-label { display: none; }
+}
+@media (max-width: 520px) {
+  .task-filter-field { flex-basis: 100%; padding: 6px 0; }
+  .task-filter-reset { margin-bottom: 10px; padding: 0; }
+  .project-progress-copy { font-size: 8px; }
+  .my-work-task time { display: none; }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, pageContent } from '../api.js';
+import { isTaskOverdue } from '../taskUtils.js';
 
 function formatDate(value) {
   if (!value) return '';
@@ -90,7 +91,15 @@ export default function CommentsPanel({
         <div><span>Status</span><strong className={`status-label status-label-${task.status.toLowerCase()}`}>{task.status.replace('_', ' ')}</strong></div>
         <div><span>Priority</span><strong className={`priority-label priority-${task.priority.toLowerCase()}`}><i />{task.priority.toLowerCase()}</strong></div>
         <div><span>Assignee</span><strong className="task-detail-assignee"><span className="avatar avatar-tiny">{task.assignedUserName?.slice(0, 1).toUpperCase() || '?'}</span>{task.assignedUserName || 'Unassigned'}</strong></div>
-        <div><span>Due date</span><strong>{task.dueDate ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${task.dueDate}T00:00:00`)) : 'No due date'}</strong></div>
+        <div>
+          <span>Due date</span>
+          <strong className={isTaskOverdue(task) ? 'task-overdue' : ''}>
+            {task.dueDate
+              ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${task.dueDate}T00:00:00`))
+              : 'No due date'}
+            {isTaskOverdue(task) ? ' · Overdue' : ''}
+          </strong>
+        </div>
       </div>
 
       <div className="details-comments-heading">

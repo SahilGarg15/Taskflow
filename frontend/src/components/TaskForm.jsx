@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { localDateString } from '../taskUtils.js';
 
 const EMPTY_TASK = {
   title: '',
@@ -38,9 +39,10 @@ export default function TaskForm({ task, owner, members, onSave, onCancel, savin
   }
 
   const assignees = [owner, ...members.filter((member) => String(member.userId) !== String(owner.id))];
-  const localToday = new Date();
-  localToday.setMinutes(localToday.getMinutes() - localToday.getTimezoneOffset());
-  const today = localToday.toISOString().slice(0, 10);
+  const today = localDateString();
+  const minimumDueDate = task?.dueDate && form.dueDate === task.dueDate && task.dueDate < today
+    ? task.dueDate
+    : today;
 
   return (
     <form className="task-form" onSubmit={submit}>
@@ -80,7 +82,7 @@ export default function TaskForm({ task, owner, members, onSave, onCancel, savin
       </label>
       <label className="field">
         <span>Due date</span>
-        <input type="date" name="dueDate" min={today} value={form.dueDate} onChange={update} />
+        <input type="date" name="dueDate" min={minimumDueDate} value={form.dueDate} onChange={update} />
       </label>
       <label className="field">
         <span>Status</span>

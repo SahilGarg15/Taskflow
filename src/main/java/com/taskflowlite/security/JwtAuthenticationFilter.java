@@ -39,9 +39,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = authorization.substring(7);
             try {
                 Claims claims = jwtService.parseToken(token);
-                String email = claims.getSubject();
-                if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(email);
+                Long userId = claims.get("userId", Long.class);
+                if (userId == null) {
+                    throw new IllegalArgumentException("JWT is missing the user ID claim");
+                }
+                if (SecurityContextHolder.getContext().getAuthentication() == null) {
+                    UserDetails userDetails = userDetailsService.loadUserById(userId);
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,

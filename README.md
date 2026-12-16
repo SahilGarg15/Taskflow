@@ -22,15 +22,17 @@ The React frontend lives in `frontend/`. It provides:
 
 - Separate sign-in and registration flows, including password confirmation
 - A dashboard with project totals, task counts by status, and recently updated tasks
+- A My Work view for tasks assigned to the signed-in user across accessible projects
 - A projects page for creating and opening projects
-- Project task boards grouped by status, with drag-and-drop status changes, assignment, due dates, and task details
+- Project task boards grouped by status, with combined status/priority/assignee filters, drag-and-drop status changes, assignment, due dates, and task details
+- Per-project completion percentages and overdue task indicators
 - A task detail panel with comments and edit/delete actions
 - A project members page with owner-managed user search, add, and remove actions
 - Profile and settings for updating account details, changing the password, and signing out
 - Loading, empty, and API error states
 
 The frontend uses React, Vite, and basic CSS. Vite proxies `/api` requests to the local Spring Boot backend at `http://localhost:8080`, so no separate CORS setup is needed for local development.
-Dashboard totals are calculated from the accessible project and task pages returned by the API. Due dates cannot be earlier than today, including when editing an existing task. To save an overdue task, clear its due date or choose today/a future date.
+Dashboard totals and project completion are calculated from accessible tasks returned by the API. New due dates cannot be set in the past. An existing overdue due date can be retained while editing or completing that task; changing the due date still requires today or a future date.
 
 ### Run the frontend locally
 
@@ -74,6 +76,7 @@ Only authenticated users can search registered accounts to add them to a project
 | GET | `/api/projects/{projectId}` | Bearer token | Get project |
 | PUT | `/api/projects/{projectId}` | Bearer token | Update owned project |
 | DELETE | `/api/projects/{projectId}` | Bearer token | Delete owned project |
+| GET | `/api/tasks?assignedToMe=true&page=0&size=20` | Bearer token | List accessible tasks, optionally limited to tasks assigned to the current user |
 | POST | `/api/projects/{projectId}/members` | Bearer token | Owner adds a member |
 | GET | `/api/projects/{projectId}/members` | Bearer token | List members |
 | DELETE | `/api/projects/{projectId}/members/{userId}` | Bearer token | Owner removes a member |
@@ -181,7 +184,7 @@ The health endpoint is `http://localhost:8080/api/health`.
 
 ## Testing
 
-The existing suite contains ten `@SpringBootTest` tests that exercise the application services and repositories:
+The existing suite contains eleven `@SpringBootTest` tests that exercise the application services and repositories:
 
 - User registration and BCrypt
 - Duplicate email and login behavior
@@ -192,9 +195,9 @@ The existing suite contains ten `@SpringBootTest` tests that exercise the applic
 - Comment creation and moderation
 - Profile update and password change
 
-The tests use the PostgreSQL database configured by `DB_URL` (Neon if that URL points to Neon); they do not start or provision a database. Test data uses unique email addresses and is manually removed on successful test paths.
+The tests use the PostgreSQL database configured by `DB_URL` (Neon if that URL points to Neon); they do not start or provision a database. Test data uses unique email addresses, and database changes roll back after each integration test.
 
-Two database-free contract tests verify that search response bean properties exclude email and that the API exception handler maps persistence constraint errors to HTTP 409. Running the complete Maven suite still requires a reachable, schema-compatible PostgreSQL database because of the existing Spring application-context test class.
+Four database-free contract tests verify the JWT user-ID claim and lookup, search response serialization without email, and project-delete persistence errors returning HTTP 409. Running the complete Maven suite still requires a reachable, schema-compatible PostgreSQL database because of the existing Spring application-context test class.
 
 Run all tests:
 
@@ -202,11 +205,18 @@ Run all tests:
 .\mvnw.cmd test
 ```
 
+Run the frontend utility tests:
+
+```powershell
+cd frontend
+npm test
+```
+
 ## Limitations
 
 - Access tokens use a fixed lifetime and have no refresh tokens.
 - ProjectMember currently has redundant membership timestamps retained for compatibility.
-- No HTTP-level tests currently verify pagination response contents, authentication/authorization responses, or request validation across endpoints.
+- Contract coverage checks stable-ID JWT authentication, the user-search response shape, and project-delete HTTP 409 handling. Pagination response contents, authentication/authorization denials, and request validation across endpoints still lack HTTP-level tests.
 - No Flyway migration system is currently configured.
 - Hibernate `validate` mode does not create tables or indexes.
 - No production deployment is configured.

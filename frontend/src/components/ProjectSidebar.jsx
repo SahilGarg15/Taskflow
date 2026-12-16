@@ -1,5 +1,6 @@
 const NAV_ITEMS = [
   { id: 'dashboard', label: 'Dashboard', icon: '⌂' },
+  { id: 'my-work', label: 'My Work', icon: '✓' },
   { id: 'projects', label: 'Projects', icon: '▦' },
 ];
 

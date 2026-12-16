@@ -56,7 +56,7 @@ public class ApiExceptionHandler {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "VALIDATION_ERROR");
+        body.put("error", "Please check the provided values.");
         body.put("fieldErrors", fieldErrors);
         return ResponseEntity.badRequest().body(body);
     }

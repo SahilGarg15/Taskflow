@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.EntityGraph;
 
 import com.taskflowlite.entity.Project;
 import com.taskflowlite.entity.ProjectMember;
@@ -15,6 +16,7 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
 
     Optional<ProjectMember> findByProjectAndUser(Project project, User user);
 
+    @EntityGraph(attributePaths = "user")
     List<ProjectMember> findByProjectOrderByJoinedAtAsc(Project project);
 
     List<ProjectMember> findByUserOrderByJoinedAtDesc(User user);

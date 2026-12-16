@@ -45,7 +45,7 @@ public class TaskService {
         Project project = findProject(projectId);
         User creator = findUser(requesterId);
         requireOwnerOrMember(project, creator);
-        validateDueDate(request.getDueDate());
+        validateDueDate(request.getDueDate(), null);
 
         Task task = new Task(
                 request.getTitle().trim(),
@@ -76,6 +76,16 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
+    public Page<TaskResponse> listAccessible(
+            Long requesterId,
+            boolean assignedToMe,
+            Pageable pageable) {
+        findUser(requesterId);
+        return taskRepository.findAccessibleTasks(requesterId, assignedToMe, pageable)
+                .map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public TaskResponse get(Long taskId, Long requesterId) {
         Task task = findTask(taskId);
         requireOwnerOrMember(task.getProject(), findUser(requesterId));
@@ -87,7 +97,7 @@ public class TaskService {
         Task task = findTask(taskId);
         User requester = findUser(requesterId);
         requireOwnerOrMember(task.getProject(), requester);
-        validateDueDate(request.getDueDate());
+        validateDueDate(request.getDueDate(), task.getDueDate());
 
         task.setTitle(request.getTitle().trim());
         task.setDescription(request.getDescription());
@@ -150,8 +160,10 @@ public class TaskService {
         return assignee;
     }
 
-    private void validateDueDate(LocalDate dueDate) {
-        if (dueDate != null && dueDate.isBefore(LocalDate.now())) {
+    private void validateDueDate(LocalDate dueDate, LocalDate existingDueDate) {
+        if (dueDate != null
+                && dueDate.isBefore(LocalDate.now())
+                && !dueDate.equals(existingDueDate)) {
             throw new InvalidTaskDueDateException(
                     "A due date cannot be set in the past");
         }

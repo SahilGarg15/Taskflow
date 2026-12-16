@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { apiRequest } from '../api.js';
+import { getProjectProgress } from '../taskUtils.js';
 
 export default function ProjectsPage({
   projects,
+  tasks,
+  tasksLoading,
+  tasksError,
   currentUserId,
   token,
   onCreated,
@@ -13,6 +17,10 @@ export default function ProjectsPage({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
+  const progressByProject = useMemo(
+    () => getProjectProgress(projects, tasks),
+    [projects, tasks],
+  );
 
   async function createProject(event) {
     event.preventDefault();
@@ -75,20 +83,42 @@ export default function ProjectsPage({
       )}
 
       <div className="projects-grid">
-        {projects.map((project, index) => (
-          <button
-            className="project-card"
-            key={project.id}
-            onClick={() => onOpenProject(project.id)}
-          >
-            <div className={`project-card-mark project-mark-${index % 4}`}>{project.name?.slice(0, 1).toUpperCase() || 'P'}</div>
-            <span className="project-card-arrow">↗</span>
-            <p className="eyebrow">{String(project.ownerId) === String(currentUserId) ? 'OWNED BY YOU' : 'SHARED WITH YOU'}</p>
-            <h2>{project.name}</h2>
-            <p className="project-card-description">{project.description || 'No description yet.'}</p>
-            <span className="project-card-footer"><span className="avatar avatar-tiny">{project.ownerName?.slice(0, 1).toUpperCase()}</span> {project.ownerName} <span className="project-chevron">›</span></span>
-          </button>
-        ))}
+        {projects.map((project, index) => {
+          const progress = progressByProject.get(String(project.id));
+          const percentage = progress?.percentage ?? 0;
+          return (
+            <button
+              className="project-card"
+              key={project.id}
+              onClick={() => onOpenProject(project.id)}
+            >
+              <div className={`project-card-mark project-mark-${index % 4}`}>{project.name?.slice(0, 1).toUpperCase() || 'P'}</div>
+              <span className="project-card-arrow">↗</span>
+              <p className="eyebrow">{String(project.ownerId) === String(currentUserId) ? 'OWNED BY YOU' : 'SHARED WITH YOU'}</p>
+              <h2>{project.name}</h2>
+              <p className="project-card-description">{project.description || 'No description yet.'}</p>
+              <span className="project-progress">
+                <span className="project-progress-copy">
+                  <span>{tasksLoading ? 'Loading progress…' : tasksError ? 'Progress unavailable' : `${progress?.completed ?? 0} of ${progress?.total ?? 0} tasks complete`}</span>
+                  {!tasksLoading && !tasksError && <strong>{percentage}%</strong>}
+                </span>
+                {!tasksError && (
+                  <span
+                    className="project-progress-track"
+                    role="progressbar"
+                    aria-label={`${project.name} completion`}
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                    aria-valuenow={tasksLoading ? 0 : percentage}
+                  >
+                    <span style={{ width: tasksLoading ? '0%' : `${percentage}%` }} />
+                  </span>
+                )}
+              </span>
+              <span className="project-card-footer"><span className="avatar avatar-tiny">{project.ownerName?.slice(0, 1).toUpperCase()}</span> {project.ownerName} <span className="project-chevron">›</span></span>
+            </button>
+          );
+        })}
         {projects.length === 0 && !showForm && (
           <div className="projects-empty">
             <div className="empty-task-icon">▦</div>
