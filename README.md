@@ -267,7 +267,3 @@ The application reads database configuration from environment variables:
 - `JWT_SECRET`: reserved for authentication in a later phase
 
 These values must be supplied through environment variables or an excluded local environment file. Never commit credentials.
-
-## Phase 1 Scope
-
-This phase verifies the Java/Spring Boot foundation, dependency setup, application startup, and REST request handling. It deliberately excludes Neon PostgreSQL and authentication to keep the first phase small.
